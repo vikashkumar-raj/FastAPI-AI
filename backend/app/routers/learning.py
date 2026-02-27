@@ -1,17 +1,65 @@
-from fastapi import APIRouter, HTTPException, Depends
-from app.database import users_col
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from typing import List
+from typing import List, Optional
+from app.database import users_col  # Database connection
 
-router = APIRouter(prefix="/learning", tags=["Learning Module"])
+router = APIRouter(prefix="/api/learning", tags=["Learning"])
 
+# --- Models ---
 class QuizSubmission(BaseModel):
     email: str
-    module_name: str
+    course_id: int
     score: int
+    is_correct: bool
+
+# --- Combined Course Data (Frontend Sync) ---
+# Ye data aapke React 'Learning' component se match karta hai
+COURSES = [
+    {
+        "id": 1,
+        "title": "Market Foundations",
+        "xp": 100,
+        "level": "Beginner",
+        "duration": "45 min",
+        "category": "Fundamentals"
+    },
+    {
+        "id": 2,
+        "title": "Technical Analysis Pro",
+        "xp": 150,
+        "level": "Intermediate",
+        "duration": "60 min",
+        "category": "Technical Analysis"
+    },
+    {
+        "id": 3,
+        "title": "Price Action Mastery",
+        "xp": 200,
+        "level": "Advanced",
+        "duration": "75 min",
+        "category": "Price Action"
+    }
+]
+
+# --- Endpoints ---
+
+@router.get("/courses")
+async def get_all_courses(level: Optional[str] = None):
+    """
+    Frontend filters ke liye courses return karta hai.
+    """
+    if level and level != "all":
+        return [c for c in COURSES if c["level"] == level]
+    return COURSES
 
 @router.post("/update-progress")
 async def update_progress(submission: QuizSubmission):
+    """
+    Quiz result verify karke User ka XP aur Level update karta hai.
+    """
+    if not submission.is_correct:
+        return {"status": "failed", "message": "Incorrect answer, try again."}
+
     # User ko dhundna
     user = await users_col.find_one({"email": submission.email})
     if not user:
@@ -27,17 +75,18 @@ async def update_progress(submission: QuizSubmission):
     )
 
     return {
-        "status": "Progress Saved",
+        "status": "success",
         "current_xp": new_xp,
-        "current_level": new_level
+        "current_level": new_level,
+        "message": "XP updated successfully!"
     }
 
-@router.get("/modules/{level}")
-async def get_unlocked_modules(level: int):
-    # Level ke hisaab se content return karna
-    modules = {
-        1: ["Basics of Stock Market", "Intro to Candlesticks"],
-        2: ["Technical Analysis", "RSI & MACD"],
-        3: ["Advanced Option Chain", "Institutional Trading"]
-    }
-    return {"unlocked": modules.get(level, ["Basics of Stock Market"])}
+@router.get("/module/{module_id}")
+async def get_module_details(module_id: int):
+    """
+    Specific module ki details fetch karta hai.
+    """
+    course = next((c for c in COURSES if c["id"] == module_id), None)
+    if not course:
+        raise HTTPException(status_code=404, detail="Module not found")
+    return course

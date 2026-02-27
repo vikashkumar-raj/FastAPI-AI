@@ -1,21 +1,35 @@
 import os
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from functools import lru_cache
+from typing import Optional
 from dotenv import load_dotenv
 
-# .env file ko load karne ke liye
+# .env file load karna mandatory hai
 load_dotenv()
 
-class Settings:
-    PROJECT_NAME: str = "NEXUS Terminal"
+class Settings(BaseSettings):
+    # Mandatory Variables (Must be in .env)
+    GEMINI_API_KEY: str
+    FINNHUB_API_KEY: str
     
-    # os.getenv use karte waqt hamesha ek fallback (default value) rakhein
-    # taaki agar .env load na ho toh code crash na kare
-    MONGO_URL: str = os.getenv("MONGO_URL", "mongodb://localhost:27017")
-    DB_NAME: str = os.getenv("DB_NAME", "nexus_terminal")
-    SECRET_KEY: str = os.getenv("SECRET_KEY", "DEVELOPMENT_SECRET_KEY_123")
-    ALGORITHM: str = os.getenv("ALGORITHM", "HS256")
+    # MongoDB Settings
+    MONGO_URL: str = "mongodb://localhost:27017"
+    DB_NAME: str = "techmist" 
     
-    # Integers ko convert karna zaroori hai kyunki os.getenv string return karta hai
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 60))
+    # App Settings
+    DATABASE_URL: str = "sqlite:///./test.db"
+    ENVIRONMENT: str = "production"
 
-# Settings ka instance create karein
-settings = Settings()
+    # Pydantic v2 configuration
+    model_config = SettingsConfigDict(
+        env_file=".env", 
+        extra="ignore",
+        env_file_encoding="utf-8"
+    )
+
+@lru_cache()
+def get_settings():
+    return Settings()
+
+# Global settings instance
+settings = get_settings()

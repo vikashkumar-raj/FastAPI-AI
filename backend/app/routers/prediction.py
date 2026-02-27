@@ -1,4 +1,4 @@
-from backend import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException
 from datetime import datetime
 
 # Absolute imports use karein (Yeh zyada stable hai)
@@ -19,9 +19,7 @@ async def submit_prediction(prediction: StockPrediction):
         ai_result = analyze_prediction(
             ticker=prediction.ticker,
             target_price=prediction.target_price,
-            # Ensure model.prediction file has 'horizon_days' field
-            horizon=getattr(prediction, 'horizon_days', 1), 
-            user_view=prediction.price_direction,
+            price_direction=prediction.price_direction,
         )
 
         prediction_doc["ai_analysis"] = ai_result
